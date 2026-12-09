@@ -19,10 +19,19 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request_target' || (github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
-      - name: Enable squash auto-merge (or merge if checks already passed)
+      - name: Fetch Dependabot metadata
+        if: github.event_name == 'pull_request_target'
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Enable squash auto-merge (or merge strictly when CLEAN)
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -34,17 +43,40 @@ jobs:
             if gh pr merge --auto --squash "$url"; then
               return 0
             fi
-            # When all required checks already passed (CLEAN status), --auto errors; squash-merge directly.
-            if gh pr merge --squash "$url"; then
+            # Fail closed: only squash-merge directly when GitHub explicitly reports mergeStateStatus == CLEAN.
+            local state
+            state="$(gh pr view "$url" --json mergeStateStatus --jq '.mergeStateStatus')"
+            if [ "$state" = "CLEAN" ]; then
+              gh pr merge --squash "$url"
               merged_now=1
+            else
+              echo "Skipping direct merge for $url (mergeStateStatus=$state)."
             fi
           }
 
           if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            # Allow all Docker updates (odd non-LTS Node versions are ignored in dependabot.yml; majors soak 14d
+            # and pass full container + arm64 + TLS + WAL backup + HEALTHCHECK + SIGTERM + azure-cli CI checks).
+            # Keep github-actions semver-major bumps manual because publish/SARIF/Trivy action majors need review.
+            if [ "$ECOSYSTEM" = "github-actions" ] && [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
+              echo "Skipping auto-merge for github-actions semver-major PR ($PR_URL); manual review required."
+              exit 0
+            fi
             process_pr "$PR_URL"
           else
-            mapfile -t urls < <(gh pr list -R "$REPO" --base main --state open --author "app/dependabot" --json url --jq '.[].url')
-            for url in "${urls[@]}"; do
+            # Reconcile open Dependabot PRs targeting main (Docker PRs + non-major GitHub Actions PRs).
+            mapfile -t prs < <(gh pr list -R "$REPO" --base main --state open --author "app/dependabot" --json url,title,labels | node -e '
+              const prs = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              for (const pr of prs) {
+                const names = (pr.labels || []).map(l => l.name);
+                if (names.includes("docker")) { console.log(pr.url); continue; }
+                if (names.includes("github-actions")) {
+                  const m = pr.title.match(/\bfrom v?(\d+)(?:\.\d+)* to v?(\d+)(?:\.\d+)*/i);
+                  if (!m || m[1] === m[2]) console.log(pr.url);
+                }
+              }
+            ')
+            for url in "${prs[@]}"; do
               [ -n "$url" ] && process_pr "$url"
             done
           fi

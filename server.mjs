@@ -569,7 +569,11 @@ export function startFromEnvironment(env = process.env) {
     process.exitCode = 1;
   });
   server.listen(port, host, () => console.log(`whats-tube: http://${host}:${port}`));
-  const stop = () => { stopBackups(); server.close(() => { store.close(); process.exitCode = 0; }); };
+  const stop = () => {
+    stopBackups();
+    server.close(() => { store.close(); process.exitCode = 0; });
+    server.closeIdleConnections?.();
+  };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
 }

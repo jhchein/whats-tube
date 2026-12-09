@@ -24,10 +24,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Read Node.js major from Dockerfile
+        id: node_ver
+        run: |
+          VER="$(sed -n 's/^FROM node:\([0-9][0-9]*\)-.*/\1/p' Dockerfile | head -n1)"
+          test -n "$VER"
+          echo "major=$VER" >> "$GITHUB_OUTPUT"
+          echo "Detected Node.js major from Dockerfile: $VER"
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ steps.node_ver.outputs.major }}
 
       - name: Syntax check
         run: npm run check
@@ -47,55 +55,180 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check whether Dockerfile changed
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "dockerfile=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'Dockerfile'; then
+              echo "dockerfile=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "dockerfile=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qx 'Dockerfile'; then
+            echo "dockerfile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dockerfile=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build runtime image
+      - name: Build runtime image (linux/amd64)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: runtime
+          platforms: linux/amd64
           load: true
           tags: whats-tube:ci
 
-      - name: Run full test suite inside container image
+      - name: Run full test suite inside container image (with minimum count floor)
         run: |
+          set -euo pipefail
+          OUT="$(mktemp)"
+          trap 'rm -f "$OUT"' EXIT
           docker run --rm --read-only --cap-drop ALL \
             --tmpfs /tmp:size=64m \
             --mount type=bind,source="$PWD/test",target=/app/test,readonly \
-            whats-tube:ci node --test
+            whats-tube:ci node --test --test-reporter=tap | tee "$OUT"
+          PASS_COUNT="$(sed -n 's/^# pass \([0-9][0-9]*\)$/\1/p' "$OUT" | tail -n1)"
+          FAIL_COUNT="$(sed -n 's/^# fail \([0-9][0-9]*\)$/\1/p' "$OUT" | tail -n1)"
+          echo "Container test summary: pass=${PASS_COUNT:-0}, fail=${FAIL_COUNT:-0}"
+          test "${PASS_COUNT:-0}" -ge 100
+          test "${FAIL_COUNT:-1}" -eq 0
 
-      - name: Smoke-test read-only container healthz
+      - name: Lifecycle smoke test (HEALTHCHECK, assets, WAL backup, TLS, SIGTERM, restart)
         run: |
+          set -euo pipefail
           WORKDIR_TMP="$(mktemp -d)"
           mkdir -p "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
-          chmod 0777 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
+          sudo chown 1000:1000 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
+          chmod 0755 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
           CID=""
           cleanup() {
             if [ -n "$CID" ]; then docker rm -f "$CID" >/dev/null 2>&1 || true; fi
-            rm -rf "$WORKDIR_TMP" || true
+            sudo rm -rf "$WORKDIR_TMP" || true
           }
           trap cleanup EXIT
-          CID="$(docker run -d --read-only --cap-drop ALL \
-            --tmpfs /tmp:size=64m \
-            -p 127.0.0.1:4317:4317 \
-            -e HOST=0.0.0.0 -e PORT=4317 \
-            -e DATA_FILE=/data/whats-tube.sqlite -e BACKUP_DIR=/backups \
-            -v "$WORKDIR_TMP/data:/data" -v "$WORKDIR_TMP/backups:/backups" \
-            whats-tube:ci)"
-          for i in $(seq 1 20); do
-            if BODY="$(curl -fsS http://127.0.0.1:4317/healthz 2>/dev/null)" && [ "$BODY" = '{"ok":true}' ]; then
-              echo "Healthcheck passed: $BODY"
-              exit 0
-            fi
-            sleep 0.5
+
+          start_container() {
+            docker run -d --read-only --cap-drop ALL \
+              --tmpfs /tmp:size=64m \
+              --health-interval=2s --health-start-period=1s --health-retries=5 \
+              -p 127.0.0.1:4317:4317 \
+              -e HOST=0.0.0.0 -e PORT=4317 \
+              -e DATA_FILE=/data/whats-tube.sqlite -e BACKUP_DIR=/backups \
+              -v "$WORKDIR_TMP/data:/data" -v "$WORKDIR_TMP/backups:/backups" \
+              whats-tube:ci
+          }
+
+          wait_healthy() {
+            for i in $(seq 1 30); do
+              STATUS="$(docker inspect --format '{{.State.Health.Status}}' "$CID" 2>/dev/null || echo starting)"
+              if [ "$STATUS" = "healthy" ]; then
+                echo "Docker HEALTHCHECK reported healthy."
+                return 0
+              fi
+              sleep 0.5
+            done
+            docker inspect --format '{{json .State.Health}}' "$CID" || true
+            docker logs "$CID" || true
+            return 1
+          }
+
+          CID="$(start_container)"
+          wait_healthy
+
+          # Static assets and API state
+          for path in / /app.js /styles.css /favicon.svg /healthz /api/state; do
+            curl -fsS "http://127.0.0.1:4317${path}" >/dev/null
           done
-          docker logs "$CID" || true
-          exit 1
+
+          # Write a review to exercise on-disk WAL persistence
+          STATE_JSON="$(curl -fsS http://127.0.0.1:4317/api/state)"
+          PROFILE_ID="$(printf '%s' "$STATE_JSON" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.profiles[0].id)")"
+          TITLE_ID="$(printf '%s' "$STATE_JSON" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.catalog[0].id)")"
+          curl -fsS -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:4317' \
+            -d "{\"profileId\":\"${PROFILE_ID}\",\"titleId\":\"${TITLE_ID}\",\"rating\":8.5,\"status\":\"watched\",\"note\":\"ci-smoke\"}" \
+            http://127.0.0.1:4317/api/reviews >/dev/null
+
+          # Verify consistent backup file in /backups and no backup error logged
+          BACKUP_COUNT="$(find "$WORKDIR_TMP/backups" -maxdepth 1 -name 'whats-tube-*.sqlite' -size +0c | wc -l)"
+          test "$BACKUP_COUNT" -ge 1
+          if docker logs "$CID" 2>&1 | grep -q 'Backup fehlgeschlagen'; then
+            docker logs "$CID"
+            exit 1
+          fi
+
+          # Verify operator data script inside container against live WAL DB
+          DIGEST_JSON="$(docker exec "$CID" node scripts/data.mjs digest /data/whats-tube.sqlite)"
+          printf '%s' "$DIGEST_JSON" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.counts.reviews !== 1) process.exit(1)"
+
+          # Verify real outbound HTTPS + TLS CA trust store from inside read-only container
+          docker exec "$CID" node -e "fetch('https://api.themoviedb.org/3/configuration', { signal: AbortSignal.timeout(10000) }).then(r => process.exit(r.status === 401 ? 0 : 1), e => { console.error(e); process.exit(1); })"
+
+          # Verify graceful SIGTERM shutdown (ExitCode 0, not 137 SIGKILL)
+          docker stop -t 5 "$CID" >/dev/null
+          EXIT_CODE="$(docker inspect --format '{{.State.ExitCode}}' "$CID")"
+          echo "Container SIGTERM exit code: $EXIT_CODE"
+          test "$EXIT_CODE" -eq 0
+          docker rm "$CID" >/dev/null
+          CID=""
+
+          # Verify persistence across container restart
+          CID="$(start_container)"
+          wait_healthy
+          curl -fsS http://127.0.0.1:4317/api/state | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.reviews.length !== 1 || d.reviews[0].rating !== 8.5) process.exit(1)"
+
+      - name: Verify linux/arm64 runtime image pre-merge (node:sqlite + TLS + server import)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          platforms: linux/arm64
+          load: true
+          tags: whats-tube:ci-arm64
+
+      - name: Smoke-test linux/arm64 runtime (SQLite, ICU, TLS, server import)
+        run: |
+          docker run --rm --platform linux/arm64 --read-only --cap-drop ALL \
+            --tmpfs /tmp:size=64m whats-tube:ci-arm64 \
+            node --input-type=module -e "import { openStore } from './store.mjs'; import { rootCertificates } from 'node:tls'; import './server.mjs'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('arm64 ok', process.version);"
+
+      - name: Build & smoke-test optional azure-cli stage (on Dockerfile changes or schedule)
+        if: steps.changes.outputs.dockerfile == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: azure-cli
+          platforms: linux/amd64
+          load: true
+          tags: whats-tube:azure-cli-ci
+
+      - name: Verify az CLI works inside read-only azure-cli stage
+        if: steps.changes.outputs.dockerfile == 'true'
+        run: |
+          docker run --rm --read-only --cap-drop ALL \
+            --tmpfs /tmp:size=64m --tmpfs /home/node/.azure:size=16m \
+            whats-tube:azure-cli-ci az --version
+
+      - name: Dry-run Docker metadata-action contract
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
 
       - name: Generate Trivy SARIF report
-        if: github.event_name != 'pull_request'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
@@ -189,4 +322,7 @@ jobs:
         if: steps.check_published.outputs.should_publish == 'true'
         env:
           IMAGE_TAG: ${{ steps.check_published.outputs.image_tag }}
-        run: docker run --rm --platform linux/arm64 "$IMAGE_TAG" sh -c 'node --version && node --check server.mjs'
+        run: |
+          docker run --rm --platform linux/arm64 --read-only --cap-drop ALL \
+            --tmpfs /tmp:size=64m "$IMAGE_TAG" \
+            node --input-type=module -e "import { openStore } from './store.mjs'; import { rootCertificates } from 'node:tls'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('published arm64 ok', process.version);"

@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { request as httpRequest } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { rootCertificates } from 'node:tls';
 import { createApp, readConfig } from '../server.mjs';
 import { openStore } from '../store.mjs';
+import { createSources } from '../sources.mjs';
 import { parseAllowedHosts, hostMatcher, originAllowed } from '../access.mjs';
 import { backupNow, startBackups } from '../backup.mjs';
 
@@ -139,4 +141,84 @@ test('data script exports a consistent copy and its digest ignores row order, no
   store.saveReview({ profileId: two.id, titleId: title.id, rating: 5.1, status: 'watched', note: '' });
   assert.notEqual(run('digest', source).personal, exported.personal);
   store.close();
+});
+
+test('backupNow copies an on-disk WAL database consistently and real fetch enforces redirect:error, timeout and TLS root certs', async t => {
+  assert(rootCertificates.length > 0, 'Node runtime must ship or load TLS root certificates');
+
+  // On-disk WAL backup (not :memory:)
+  const dir = tempDir(t);
+  const dbPath = join(dir, 'live.sqlite');
+  const backupDir = join(dir, 'backups');
+  const store = openStore(dbPath);
+  const [profile] = store.profiles();
+  store.saveReview({ profileId: profile.id, titleId: store.catalog()[0].id, rating: 8.7, status: 'watched', note: 'WAL check.' });
+  const backupFile = backupNow(store, backupDir, { now: Date.parse('2026-12-09T12:00:00Z') });
+  store.close();
+  const copy = new DatabaseSync(join(backupDir, backupFile), { readOnly: true });
+  assert.equal(copy.prepare('SELECT rating FROM reviews').get().rating, 87);
+  copy.close();
+
+  // Real globalThis.fetch transport check against a loopback HTTP server
+  let targetHits = 0;
+  let slowResponse;
+  const stub = createServer((req, res) => {
+    if (req.url === '/redirect') {
+      res.writeHead(302, { Location: '/decision-ok' });
+      res.end();
+      return;
+    }
+    if (req.url === '/decision-ok') {
+      targetHits += 1;
+      const chunks = [];
+      req.on('data', chunk => chunks.push(chunk));
+      req.on('end', () => {
+        const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const answers = Object.fromEntries(Object.entries(payload.questions).map(([key, question]) =>
+          [key, question.type === 'choice' ? { type: 'choice', choice: 'limited' } : { type: 'score', score: 3 }]));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ answers }));
+      });
+      return;
+    }
+    if (req.url === '/slow') {
+      slowResponse = res;
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  stub.listen(0, '127.0.0.1');
+  await once(stub, 'listening');
+  stub.unref();
+  t.after(() => {
+    slowResponse?.destroy();
+    stub.close();
+    stub.closeAllConnections?.();
+  });
+  const baseUrl = `http://127.0.0.1:${stub.address().port}`;
+  const candidate = {
+    id: 'fixture', title: 'Transport test', genres: ['comedy'], overview: 'Real fetch check.',
+    ratings: {}, viewerScores: [{ profileId: 'p1', score: 6.5 }]
+  };
+  const opts = { profileIds: ['p1'], mood: 'relaxed', kind: 'movie', maxRuntime: 100 };
+
+  const redirectSources = createSources({
+    ...emptyConfig, decisionAuth: 'api-key', decisionKey: 'fixture-key',
+    decisionEndpoint: `${baseUrl}/redirect`, decisionDeployment: 'Decision-1'
+  }, fetch);
+  await assert.rejects(redirectSources.decision([candidate], [candidate], [], opts), error => error.status === 502);
+  assert.equal(targetHits, 0, 'redirect: error must block 302 redirects without following them');
+
+  const okSources = createSources({
+    ...emptyConfig, decisionAuth: 'api-key', decisionKey: 'fixture-key',
+    decisionEndpoint: `${baseUrl}/decision-ok`, decisionDeployment: 'Decision-1'
+  }, fetch);
+  const ranked = await okSources.decision([candidate], [candidate], [], opts);
+  assert.equal(targetHits, 1);
+  assert.equal(ranked[0].engine, 'microsoft-decision-1');
+
+  await assert.rejects(
+    fetch(`${baseUrl}/slow`, { signal: AbortSignal.timeout(75) }),
+    error => error.name === 'TimeoutError' || error.name === 'AbortError'
+  );
 });
