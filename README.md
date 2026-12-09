@@ -4,7 +4,7 @@
 
 A local-first film and series recommender for solo or shared movie nights. Built so two or more people can pick something together without averaging away either person's taste.
 
-`0 npm dependencies` · `No build step` · `Node 24 built-in SQLite` · `Docker Compose ready`
+`0 npm dependencies` · `No build step` · `Node 24+ built-in SQLite` · `Docker Compose ready`
 
 ## Quick start
 

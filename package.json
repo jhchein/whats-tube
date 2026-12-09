@@ -2,7 +2,7 @@
   "name": "whats-tube",
   "version": "0.1.0",
   "type": "module",
-  "description": "Local-first film and series recommender for solo or shared movie nights. Zero npm dependencies, Node 24 SQLite, Docker Compose.",
+  "description": "Local-first film and series recommender for solo or shared movie nights. Zero npm dependencies, Node 24+ SQLite, Docker Compose.",
   "license": "MIT",
   "author": "jhchein",
   "repository": {
