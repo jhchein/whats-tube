@@ -29,5 +29,9 @@ ENV AZURE_CORE_COLLECT_TELEMETRY=false
 ENV AZURE_LOGGING_ENABLE_LOG_FILE=false
 USER node
 
-# Default lean runtime stage (no Azure CLI).
+# Default lean runtime stage (no Azure CLI, and strip unused npm/corepack to reduce image CVE surface).
 FROM base AS runtime
+USER root
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+USER node

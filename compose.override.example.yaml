@@ -36,6 +36,7 @@ services:
     # build:
     #   target: azure-cli
     # image: whats-tube:azure-cli
+    # pull_policy: build
     # environment:
     #   DECISION_AUTH: "azure-cli"
     #   DECISION_ENDPOINT: "https://your-resource.services.ai.azure.com/providers/microsoft/v1/systemone"

@@ -2,20 +2,54 @@ name: Dependabot Auto-Merge
 
 on:
   pull_request_target:
+    branches: [main]
     types: [opened, reopened, synchronize]
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
   contents: write
+  actions: write
 
 jobs:
   auto-merge:
     name: Enable Auto-Merge
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    if: github.event_name != 'pull_request_target' || (github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
-      - name: Enable squash auto-merge (waits for required CI checks)
+      - name: Enable squash auto-merge (or merge if checks already passed)
         env:
+          EVENT_NAME: ${{ github.event_name }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          set -euo pipefail
+          merged_now=0
+
+          process_pr() {
+            local url="$1"
+            if gh pr merge --auto --squash "$url"; then
+              return 0
+            fi
+            # When all required checks already passed (CLEAN status), --auto errors; squash-merge directly.
+            if gh pr merge --squash "$url"; then
+              merged_now=1
+            fi
+          }
+
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            process_pr "$PR_URL"
+          else
+            mapfile -t urls < <(gh pr list -R "$REPO" --base main --state open --author "app/dependabot" --json url --jq '.[].url')
+            for url in "${urls[@]}"; do
+              [ -n "$url" ] && process_pr "$url"
+            done
+          fi
+
+          # Merges made with GITHUB_TOKEN suppress on:push; dispatch CI on main so GHCR publishes right away.
+          if [ "$merged_now" -eq 1 ]; then
+            gh workflow run ci.yml -R "$REPO" --ref main
+          fi

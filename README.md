@@ -3,6 +3,8 @@
 A small, local-first film and series recommender for solo or shared movie nights.
 Zero npm dependencies, no build step, SQLite storage, and ready to run with Docker Compose.
 
+![whats-tube Evening Pot (Abend-Topf) showing a shared movie pick for two profiles with streaming availability and live tuning](docs/screenshot.png)
+
 > **Language note:** The web UI, age ratings (FSK), and streaming provider catalog are currently in German (`de-DE` / Germany). The HTML document declares `lang="de"` so browser translation works out of the box; native English UI support is planned as a follow-up.
 
 ## What it does
@@ -75,6 +77,7 @@ docker compose up -d --force-recreate whats-tube
 | `ALLOWED_HOSTS` | Comma-separated extra allowed `host` or `host:port` entries for LAN/reverse-proxy access (`127.0.0.1:<PORT>` and `localhost:<PORT>` are always allowed). All other `Host` / `Origin` headers receive HTTP 403. |
 | `DATA_FILE` | Path to the SQLite database file (default `./data/whats-tube.sqlite`, `/data/whats-tube.sqlite` in Docker). |
 | `BACKUP_DIR` | Local (`npm start`) directory for daily consistent SQLite backups (14 kept). In Docker, the container always writes to `/backups`; use `BACKUP_HOST_DIR` to choose the host folder. |
+| `WHATS_TUBE_IMAGE` | Docker image name/tag (default `ghcr.io/jhchein/whats-tube:latest`). Set to a local name such as `whats-tube:azure-cli` when building the optional `azure-cli` target. |
 | `WHATS_TUBE_TARGET` | Docker build target: `runtime` (default, ~350 MB Node image) or `azure-cli` (~1.3 GB, adds `az` CLI). |
 
 ### Microsoft Decision (Azure AI Foundry)
@@ -84,7 +87,7 @@ whats-tube never creates or modifies cloud resources. You can connect an existin
 - **API key (`DECISION_AUTH=api-key`, default):** Works locally and in the lean default Docker image. Set `DECISION_ENDPOINT`, `DECISION_DEPLOYMENT`, and `DECISION_API_KEY` (or `DECISION_API_KEY_FILE`).
 - **Entra / Azure CLI (`DECISION_AUTH=azure-cli`):** Useful when local API-key authentication is disabled by policy. Endpoints must point to an Azure AI host (`*.services.ai.azure.com`, `*.cognitiveservices.azure.com`, or `*.openai.azure.com`).
   - **Locally (`npm start`):** Uses your existing `az login` session directly. Tokens are kept in memory only, validated for tenant/audience/expiry, and refreshed 2 minutes before expiry. The app never runs `az login` or switches profiles.
-  - **In Docker:** Set `target: azure-cli` (or `WHATS_TUBE_TARGET=azure-cli`, ~1.3 GB image) and mount a writable Azure CLI config folder into `/home/node/.azure` (see Option C in [compose.override.example.yaml](compose.override.example.yaml)). On Linux hosts you can mount `~/.azure`; on Windows and macOS hosts, mount `./azure-config:/home/node/.azure` (git-ignored) and sign in once with `docker compose run --rm whats-tube az login --use-device-code`, because Windows DPAPI / macOS Keychain token caches are not readable inside Linux containers. The default `runtime` build skips this stage so the standard image stays small.
+  - **In Docker:** Enable Option C in `compose.override.yaml` (see [compose.override.example.yaml](compose.override.example.yaml)), which sets `target: azure-cli`, `image: whats-tube:azure-cli`, and `pull_policy: build` (~1.3 GB local image, so `docker compose pull` never overwrites it with the remote `runtime` image). Build once with `docker compose build`, then mount a writable Azure CLI config folder into `/home/node/.azure`: on Linux hosts you can mount `~/.azure`; on Windows and macOS hosts, mount `./azure-config:/home/node/.azure` (git-ignored) and sign in once with `docker compose run --rm whats-tube az login --use-device-code`, because Windows DPAPI / macOS Keychain token caches are not readable inside Linux containers. The default `runtime` build skips this stage so the standard image stays small.
   - Set `DECISION_AZURE_TENANT` and/or `DECISION_AZURE_SUBSCRIPTION` if you want the app to refuse model calls whenever your active `az` context points elsewhere.
 
 **Privacy & outbound data:**

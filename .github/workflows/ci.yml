@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -58,8 +58,6 @@ jobs:
           target: runtime
           load: true
           tags: whats-tube:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       - name: Run full test suite inside container image
         run: |
@@ -70,13 +68,13 @@ jobs:
 
       - name: Smoke-test read-only container healthz
         run: |
-          TMPDIR="$(mktemp -d)"
-          mkdir -p "$TMPDIR/data" "$TMPDIR/backups"
-          chmod 0777 "$TMPDIR/data" "$TMPDIR/backups"
+          WORKDIR_TMP="$(mktemp -d)"
+          mkdir -p "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
+          chmod 0777 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
           CID=""
           cleanup() {
             if [ -n "$CID" ]; then docker rm -f "$CID" >/dev/null 2>&1 || true; fi
-            rm -rf "$TMPDIR"
+            rm -rf "$WORKDIR_TMP" || true
           }
           trap cleanup EXIT
           CID="$(docker run -d --read-only --cap-drop ALL \
@@ -84,7 +82,7 @@ jobs:
             -p 127.0.0.1:4317:4317 \
             -e HOST=0.0.0.0 -e PORT=4317 \
             -e DATA_FILE=/data/whats-tube.sqlite -e BACKUP_DIR=/backups \
-            -v "$TMPDIR/data:/data" -v "$TMPDIR/backups:/backups" \
+            -v "$WORKDIR_TMP/data:/data" -v "$WORKDIR_TMP/backups:/backups" \
             whats-tube:ci)"
           for i in $(seq 1 20); do
             if BODY="$(curl -fsS http://127.0.0.1:4317/healthz 2>/dev/null)" && [ "$BODY" = '{"ok":true}' ]; then
@@ -105,6 +103,8 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
           exit-code: "0"
 
       - name: Upload Trivy SARIF to GitHub Security
@@ -112,6 +112,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-results.sarif
+          category: trivy-image
 
       - name: Trivy gate (fail on fixable CRITICAL CVEs)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -126,7 +127,7 @@ jobs:
   publish:
     name: Publish Multi-Arch Image (GHCR)
     needs: [check-and-test, docker-verify-and-scan]
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -148,16 +149,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check whether this commit is already published on GHCR
+        id: check_published
+        env:
+          REPO_LOWER: ${{ github.repository }}
+        run: |
+          IMAGE_REPO="ghcr.io/$(printf '%s' "$REPO_LOWER" | tr '[:upper:]' '[:lower:]')"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [ "${{ github.event_name }}" = "schedule" ] && docker buildx imagetools inspect "${IMAGE_REPO}:sha-${SHORT_SHA}" >/dev/null 2>&1; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "Commit sha-${SHORT_SHA} is already published on GHCR; skipping scheduled rebuild."
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "image_tag=${IMAGE_REPO}:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Extract Docker metadata
+        if: steps.check_published.outputs.should_publish == 'true'
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=sha-
 
       - name: Build and push multi-arch runtime image
+        if: steps.check_published.outputs.should_publish == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -166,5 +184,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+
+      - name: Verify published linux/arm64 image boots
+        if: steps.check_published.outputs.should_publish == 'true'
+        env:
+          IMAGE_TAG: ${{ steps.check_published.outputs.image_tag }}
+        run: docker run --rm --platform linux/arm64 "$IMAGE_TAG" sh -c 'node --version && node --check server.mjs'
