@@ -1,0 +1,15 @@
+data/
+backups/
+secrets/
+azure-config/
+.env
+.env.*
+!.env.example
+.git/
+test/
+node_modules/
+coverage/
+*.md
+Dockerfile
+compose.yaml
+compose.override.*

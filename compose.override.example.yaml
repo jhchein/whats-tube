@@ -1,0 +1,77 @@
+# Optional local customizations. Copy to `compose.override.yaml` (git-ignored)
+# and uncomment only the blocks you need. Docker Compose merges it automatically.
+# Note: If you combine multiple options below, merge their `environment:` entries
+# into a single `environment:` block (YAML does not allow duplicate keys).
+
+services:
+  whats-tube:
+    # --- Option A: Plain values directly in YAML (quickest for local/home setups) ---
+    # environment:
+    #   TMDB_READ_TOKEN: "paste-your-tmdb-v4-read-token"
+    #   OMDB_API_KEY: "paste-your-omdb-key"
+    #   DECISION_ENDPOINT: "https://your-resource.services.ai.azure.com/providers/microsoft/v1/systemone"
+    #   DECISION_DEPLOYMENT: "your-decision-deployment"
+    #   DECISION_AUTH: "api-key"
+    #   DECISION_API_KEY: "paste-your-foundry-key"
+
+    # --- Option B: File-based Docker secrets (`*_FILE`) ---
+    # Create plain text files under `./secrets/` (git-ignored) and reference them below.
+    # environment:
+    #   TMDB_READ_TOKEN_FILE: /run/secrets/tmdb_read_token
+    #   OMDB_API_KEY_FILE: /run/secrets/omdb_api_key
+    #   DECISION_API_KEY_FILE: /run/secrets/decision_api_key
+    # secrets:
+    #   - tmdb_read_token
+    #   - omdb_api_key
+    #   - decision_api_key
+
+    # --- Option C: Entra authentication via Azure CLI inside Docker ---
+    # Builds the optional `azure-cli` stage (~1.3 GB). The app never runs `az login` or
+    # switches accounts, though Azure CLI refreshes its token cache inside the mounted folder.
+    # - Linux hosts: you can mount `${AZURE_CONFIG_HOST_DIR:-${HOME}/.azure}:/home/node/.azure`
+    #   (must be writable by UID 1000).
+    # - Windows / macOS hosts: host `~/.azure` uses DPAPI / Keychain and cannot be read by Linux
+    #   containers. Instead, mount `./azure-config:/home/node/.azure` (git-ignored) and sign in
+    #   once via: `docker compose run --rm whats-tube az login --use-device-code`
+    # build:
+    #   target: azure-cli
+    # image: whats-tube:azure-cli
+    # environment:
+    #   DECISION_AUTH: "azure-cli"
+    #   DECISION_ENDPOINT: "https://your-resource.services.ai.azure.com/providers/microsoft/v1/systemone"
+    #   DECISION_DEPLOYMENT: "your-decision-deployment"
+    #   # Optional safety guards (fail closed if `az` points elsewhere):
+    #   DECISION_AZURE_TENANT: "00000000-0000-0000-0000-000000000000"
+    #   DECISION_AZURE_SUBSCRIPTION: "00000000-0000-0000-0000-000000000000"
+    # volumes:
+    #   - ./azure-config:/home/node/.azure
+
+    # --- Option D: LAN-only Traefik v3 reverse proxy (example) ---
+    # Keep the app private: there is no user login. Restrict access at the proxy/firewall.
+    # (Traefik v2 uses `ipwhitelist` instead of `ipallowlist`.)
+    # environment:
+    #   ALLOWED_HOSTS: "whatstube.example.lan,mybox.tailnet.ts.net"
+    # networks:
+    #   - traefik_net
+    # labels:
+    #   - traefik.enable=true
+    #   - traefik.docker.network=traefik_net
+    #   - traefik.http.routers.whatstube.rule=Host(`whatstube.example.lan`)
+    #   - traefik.http.routers.whatstube.entrypoints=websecure
+    #   - traefik.http.routers.whatstube.middlewares=whatstube-lan
+    #   - traefik.http.middlewares.whatstube-lan.ipallowlist.sourcerange=192.168.1.0/24
+    #   - traefik.http.services.whatstube.loadbalancer.server.port=4317
+
+# Uncomment if using Option B (Docker secrets):
+# secrets:
+#   tmdb_read_token:
+#     file: ./secrets/tmdb_read_token.txt
+#   omdb_api_key:
+#     file: ./secrets/omdb_api_key.txt
+#   decision_api_key:
+#     file: ./secrets/decision_api_key.txt
+
+# Uncomment if using Option D (external Traefik network):
+# networks:
+#   traefik_net:
+#     external: true

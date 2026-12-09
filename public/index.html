@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141714">
+  <meta name="description" content="Euer Filmabend, ohne endloses Suchen. Persoenliche Film- und Serienempfehlungen, lokal gespeichert.">
+  <title>whats-tube | Euer n&auml;chster Filmabend</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="whats-tube Startseite"><span class="brand-icon" aria-hidden="true">&#9654;</span>whats<span class="brand-tail">tube</span><span class="brand-period">.</span></a>
+    <nav class="tabs" aria-label="Hauptnavigation">
+      <button class="nav-tab active" data-tab="tonight" aria-current="page">Heute Abend</button>
+      <button class="nav-tab" data-tab="pot">Abend-Topf <span id="pot-count" class="count">0</span></button>
+      <button class="nav-tab" data-tab="history">Unsere Historie <span id="history-count" class="count">0</span></button>
+      <button class="nav-tab" data-tab="settings">Einstellungen</button>
+    </nav>
+    <span class="privacy-pill"><span class="status-dot"></span> Lokal gespeichert</span>
+  </header>
+
+  <main>
+    <section id="tonight-panel" class="panel">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="small-line"></span> GUTE ABENDE FANGEN HIER AN</p>
+          <h1>Weniger suchen.<br><em>Mehr schauen.</em></h1>
+          <p class="hero-description">Ein Film f&uuml;r dich. Eine Serie f&uuml;r euch.<br>Etwas, das heute wirklich passt.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="cinema-ticket"><span>TONIGHT'S<br>GOOD IDEA</span><div class="ticket-play">&#9654;</div><div class="ticket-rule"></div><small>ADMIT EVERYONE</small></div>
+          <span class="art-caption">THE BEST SEAT IS YOUR SOFA.</span>
+        </div>
+      </div>
+
+      <div class="evening-layout">
+        <section class="evening-card" aria-labelledby="evening-heading">
+          <div class="section-top"><h2 id="evening-heading">Euer Abend, eure Regeln.</h2><span class="micro-label">01 / EINSTIMMEN</span></div>
+          <div class="control-section">
+            <p class="field-label" id="viewer-label">Wer schaut mit?</p>
+            <div class="chip-row" id="viewer-options" role="group" aria-labelledby="viewer-label"></div>
+          </div>
+          <div class="control-section">
+            <p class="field-label" id="mood-label">Wonach ist euch heute?</p>
+            <div class="chip-row mood-options" id="mood-options" role="group" aria-labelledby="mood-label" aria-describedby="mood-hint"></div>
+            <p class="field-hint" id="mood-hint" aria-live="polite"></p>
+            <p class="field-hint">Stimmungen bevorzugen Genres, sie filtern nicht. Ausnahme: Weihnachtsfilm. Lokal geben passende Genres bis zu 0,9 Punkte; Geschmack und andere Signale z&auml;hlen weiterhin. Das optionale Modell bewertet die Kandidaten selbst.</p>
+          </div>
+          <div class="select-row">
+            <label>Was darf's sein?
+              <select id="kind"><option value="any">Film oder Serie</option><option value="movie">Ein Film</option><option value="tv">Eine Serie</option></select>
+            </label>
+            <label>Wie viel Zeit habt ihr?
+              <select id="max-runtime"><option value="0">Zeit spielt keine Rolle</option><option value="30">Bis 30 Minuten</option><option value="45">Bis 45 Minuten</option><option value="60">Bis 60 Minuten</option><option value="75">Bis 75 Minuten</option><option value="90">Bis 90 Minuten</option><option value="120">Bis 2 Stunden</option><option value="180">Bis 3 Stunden</option></select>
+            </label>
+          </div>
+          <p class="field-hint">Bei Serien gilt die Zeit pro Folge. Titel ohne bekannte Dauer fallen bei einem Zeitlimit heraus.</p>
+          <div class="select-row select-row-follow">
+            <label>Erscheinungsjahr
+              <select id="min-year"><option value="0">Egal</option><option value="2000">Ab 2000</option><option value="2010">Ab 2010</option><option value="2015">Ab 2015</option><option value="2020">Ab 2020</option></select>
+            </label>
+          </div>
+          <details class="filter-details" id="filter-details">
+            <summary>Genres, Altersfreigabe, Bewertung und mehr</summary>
+            <div class="control-section">
+              <p class="field-label" id="occasion-label">Anlass</p>
+              <div class="chip-row" id="occasion-options" role="group" aria-labelledby="occasion-label"></div>
+              <p class="field-hint" id="occasion-hint">Ein Anlass stellt Zeit, Genres und Filter f&uuml;r euch ein. Danach l&auml;sst sich alles einzeln &auml;ndern.</p>
+            </div>
+            <div class="control-section">
+              <p class="field-label" id="genre-label">Genres</p>
+              <div class="chip-row" id="genre-options" role="group" aria-labelledby="genre-label"></div>
+              <p class="field-hint">Ein Klick wechselt zwischen egal, unbedingt (&#10003;) und nicht (&#10005;). Mehrere &bdquo;unbedingt&ldquo; m&uuml;ssen alle zutreffen.</p>
+            </div>
+            <div class="select-row">
+              <label>Mindestbewertung
+                <select id="min-rating"><option value="0">Egal</option><option value="6">Ab 6,0</option><option value="6.5">Ab 6,5</option><option value="7">Ab 7,0</option><option value="7.5">Ab 7,5</option></select>
+              </label>
+              <label>Originalsprache
+                <select id="language"><option value="any">Egal</option><option value="de">Deutsch</option><option value="en">Englisch</option><option value="de-en">Deutsch oder Englisch</option></select>
+              </label>
+            </div>
+            <div class="select-row select-row-follow">
+              <label>Altersfreigabe (FSK)
+                <select id="max-fsk"><option value="0">Egal</option><option value="6">Bis ab 6</option><option value="12">Bis ab 12</option><option value="16">Bis ab 16</option></select>
+              </label>
+            </div>
+            <p class="field-hint">Titel ohne bekannte Bewertung, Sprache oder FSK-Freigabe fallen heraus, sobald der Filter aktiv ist.</p>
+            <div class="control-section">
+              <p class="field-label" id="content-label">Ohne Stichworte zu &hellip;</p>
+              <div class="chip-row" id="content-options" role="group" aria-labelledby="content-label"></div>
+              <p class="field-hint">TMDB hat keine echten Inhaltswarnungen. Das sind nur Stichworte und oft unvollst&auml;ndig. Verl&auml;sslicher ist die FSK-Grenze.</p>
+            </div>
+            <div class="control-section">
+              <label class="checkbox-label"><input id="ended-only" type="checkbox"> Nur abgeschlossene Serien (Status &bdquo;Beendet&ldquo;)</label>
+              <label class="checkbox-label"><input id="show-seen" type="checkbox"> Schon gesehene Filme wieder zeigen</label>
+              <button type="button" class="text-button reset-filters" id="filters-reset">Alle Filter zur&uuml;cksetzen</button>
+            </div>
+          </details>
+          <div class="control-section provider-section">
+            <div class="label-row"><p class="field-label" id="provider-label">Eure Streamingdienste</p><span class="muted small">Deutschland &middot; nur im Abo</span></div>
+            <div class="chip-row" id="provider-options" role="group" aria-labelledby="provider-label"></div>
+            <p class="field-hint" id="provider-hint">Keine Auswahl bedeutet: ohne Verf&uuml;gbarkeitsfilter.</p>
+          </div>
+          <div class="model-consent" id="model-consent">
+            <label class="checkbox-label"><input id="use-model" type="checkbox"> Mit Microsoft Decision bewerten</label>
+            <p class="field-hint" id="model-hint">Optional. Die lokale Empfehlung braucht keinen Modellzugang.</p>
+          </div>
+          <button class="primary-button recommend-button" id="recommend"><span>Drei gute Ideen finden</span><span aria-hidden="true">&#8599;</span></button>
+          <p class="under-button">Keine endlose Liste. Einfach ein guter Anfang.</p>
+        </section>
+
+        <aside class="side-notes">
+          <div class="note-number">WENIGER ALGORITHMUS.<br>MEHR IHR.</div>
+          <h3>Geschmack ist<br>keine Durchschnittsnote.</h3>
+          <p>Was eine Person liebt und die andere gar nicht mag, ist kein gemeinsamer Treffer. Deshalb z&auml;hlt jedes Profil einzeln.</p>
+          <div class="aside-divider"></div>
+          <p class="aside-label">WIRD MIT JEDEM ABEND BESSER</p>
+          <p>Bewertet Gesehenes von 1,0 bis 10,0. Ein kurzer Satz dazu hilft dem optionalen Modell, eure Vorlieben besser zu verstehen.</p>
+          <button class="text-button" data-tab="history">Erste Titel bewerten <span aria-hidden="true">&#8594;</span></button>
+          <div id="source-note" class="source-note"></div>
+        </aside>
+      </div>
+
+      <section class="recommendations" aria-labelledby="results-heading">
+        <div class="section-top results-top"><div><p class="eyebrow">02 / ZUR&Uuml;CKLEHNEN</p><h2 id="results-heading">Heute k&ouml;nnte gut werden.</h2></div><button id="other-three" class="secondary-button" hidden>Andere drei</button></div>
+        <p id="results-meta" class="muted"></p>
+        <p id="results-timing" class="field-hint"></p>
+        <p id="reaction-scope" class="field-hint" hidden>&bdquo;Nein ...&ldquo; bietet drei Stufen. &bdquo;Heute Abend nicht&ldquo; gilt f&uuml;r alle oben ausgew&auml;hlten Profile. &bdquo;Eher nicht&ldquo; und &bdquo;Nicht mehr&ldquo; sind pers&ouml;nlich: Bei mehreren Personen fragt die App, wer es sagt. Keine dieser Reaktionen ist eine Inhaltsnote.</p>
+        <div id="feedback-undo" class="feedback-undo" hidden><span></span><button type="button" class="text-button" id="undo-today">R&uuml;ckg&auml;ngig</button></div>
+        <div id="results" class="results-grid" aria-live="polite">
+          <div class="empty-state initial-empty"><span class="empty-symbol" aria-hidden="true">&#9654;</span><h3>Euer n&auml;chster Lieblingsabend wartet.</h3><p>Oben kurz einstimmen, dann drei Vorschl&auml;ge entdecken.</p></div>
+        </div>
+      </section>
+      <section id="watchlist-section" class="watchlist-section" aria-labelledby="watchlist-heading" hidden>
+        <div class="section-top"><div><p class="eyebrow">03 / VORGEMERKT</p><h2 id="watchlist-heading">Eure Merkliste</h2></div></div>
+        <p class="field-hint">Titel, bei denen jemand &bdquo;Interessiert mich&ldquo; geklickt hat. Sie bekommen einen kleinen Bonus, und jede neue Auswahl reserviert einen Platz daf&uuml;r, sofern der Titel zu euren Filtern passt. &bdquo;Jetzt schauen&ldquo; zeigt ihn sofort, auch am Filter vorbei.</p>
+        <div id="watchlist" class="watchlist"></div>
+      </section>
+    </section>
+
+    <section id="pot-panel" class="panel" hidden>
+      <div id="pot-followup" class="pot-followup" hidden></div>
+
+      <div id="pot-setup" class="pot-setup">
+        <div class="pot-header">
+          <div>
+            <p class="eyebrow"><span class="small-line"></span> 01 / IN DEN TOPF</p>
+            <h1>Reinwerfen.<br><em>Vorhang auf.</em></h1>
+            <p class="hero-description">Werft eure Kandidaten und die heutige Stimmung hinein &mdash; der Topf zeigt euch den besten Abend-Match und l&auml;sst sich live nachjustieren.</p>
+          </div>
+          <div class="pot-badge" aria-hidden="true">
+            <span class="pot-badge-count" id="pot-badge-count">0</span>
+            <small>IM TOPF</small>
+          </div>
+        </div>
+
+        <section class="evening-card pot-card" aria-labelledby="pot-bowl-heading">
+          <div class="section-top">
+            <h2 id="pot-bowl-heading">Wer schaut mit &amp; was kommt rein?</h2>
+            <button type="button" class="text-button" id="pot-clear" hidden>Topf leeren</button>
+          </div>
+
+          <div class="control-section">
+            <p class="field-label" id="pot-viewer-label">Wer schaut mit?</p>
+            <div class="chip-row" id="pot-viewer-options" role="group" aria-labelledby="pot-viewer-label"></div>
+          </div>
+
+          <div class="control-section">
+            <form id="pot-search-form" class="search-row pot-search-row">
+              <label class="sr-only" for="pot-search-input">Titel in den Topf werfen</label>
+              <input id="pot-search-input" type="search" placeholder="Film oder Serie suchen und reinwerfen ..." minlength="2" maxlength="100" autocomplete="off">
+              <button class="secondary-button" type="submit" id="pot-search-submit">Suchen</button>
+            </form>
+            <div id="pot-search-results" class="pot-search-results" hidden></div>
+          </div>
+
+          <div class="pot-bowl" id="pot-bowl" aria-live="polite"></div>
+
+          <div class="pot-drawers" id="pot-drawers"></div>
+        </section>
+
+        <section class="evening-card pot-card" aria-labelledby="pot-vibe-heading">
+          <div class="section-top">
+            <h2 id="pot-vibe-heading">Stimmung &amp; Rahmen</h2>
+            <span class="micro-label">02 / EINSTIMMEN</span>
+          </div>
+
+          <div class="control-section">
+            <p class="field-label" id="pot-mood-label">Wie ist euer Vibe heute?</p>
+            <div class="chip-row" id="pot-mood-options" role="group" aria-labelledby="pot-mood-label" aria-describedby="pot-mood-hint"></div>
+            <p class="field-hint" id="pot-mood-hint" aria-live="polite"></p>
+          </div>
+
+          <div class="pot-frame-grid">
+            <div class="control-section">
+              <p class="field-label">Wie viel Zeit habt ihr?</p>
+              <div class="chip-row" id="pot-time-options" role="group" aria-label="Zeitrahmen"></div>
+            </div>
+            <div class="control-section">
+              <p class="field-label">Format</p>
+              <div class="chip-row" id="pot-kind-options" role="group" aria-label="Format"></div>
+            </div>
+          </div>
+
+          <div class="control-section">
+            <p class="field-label">Heute blo&szlig; nicht <span class="muted small">optional</span></p>
+            <div class="chip-row" id="pot-nogo-options" role="group" aria-label="Heute bloss nicht"></div>
+          </div>
+
+          <div class="control-section">
+            <label for="pot-note">Noch ein Wunsch f&uuml;r heute? <span class="muted small">optional, wird direkt mit bewertet</span>
+              <input id="pot-note" type="text" maxlength="240" placeholder="z. B. trockener Humor, guter Einstieg nach langer Woche ...">
+            </label>
+          </div>
+
+          <div class="pot-launch">
+            <button type="button" class="primary-button recommend-button" id="pot-evaluate"><span>Vorhang auf</span><span aria-hidden="true">&#8599;</span></button>
+            <p class="field-hint" id="pot-engine-hint"></p>
+          </div>
+        </section>
+      </div>
+
+      <div id="pot-stage" class="pot-stage" hidden>
+        <div class="pot-stage-top">
+          <button type="button" class="secondary-button" id="pot-back">&larr; Topf &auml;ndern</button>
+          <span class="pot-engine-pill" id="pot-engine-pill"></span>
+        </div>
+
+        <div id="pot-stage-main" class="pot-stage-main" aria-live="polite"></div>
+
+        <div id="pot-reflex" class="pot-reflex" hidden>
+          <p class="field-label">Was stimmt im Bauch noch nicht?</p>
+          <div class="chip-row" id="pot-reflex-options"></div>
+        </div>
+
+        <div id="pot-bold-pick" class="pot-bold-pick" hidden></div>
+
+        <section class="evening-card pot-tuning" aria-labelledby="pot-tuning-heading">
+          <div class="section-top">
+            <h2 id="pot-tuning-heading">Live nachjustieren</h2>
+            <span class="micro-label">SOFORT OHNE WARTEZEIT</span>
+          </div>
+          <div class="pot-tuning-grid">
+            <div>
+              <p class="field-label">Zeit</p>
+              <div class="chip-row" id="pot-tune-time"></div>
+            </div>
+            <div>
+              <p class="field-label">Format</p>
+              <div class="chip-row" id="pot-tune-kind"></div>
+            </div>
+            <div>
+              <p class="field-label">Kopflast</p>
+              <div class="chip-row" id="pot-tune-load"></div>
+            </div>
+            <div>
+              <p class="field-label">Blo&szlig; nicht</p>
+              <div class="chip-row" id="pot-tune-nogos"></div>
+            </div>
+          </div>
+        </section>
+
+        <details class="pot-deck" id="pot-deck">
+          <summary id="pot-deck-summary">Alle Titel im Topf ansehen</summary>
+          <div id="pot-deck-list" class="pot-deck-list"></div>
+        </details>
+      </div>
+    </section>
+
+    <section id="history-panel" class="panel" hidden>
+      <section class="evening-card history-add" aria-labelledby="search-heading">
+        <div class="search-toolbar">
+          <div class="search-heading-row"><h1 id="search-heading">Was habt ihr gesehen?</h1><button type="button" class="secondary-button" id="manual-open" aria-label="Titel selbst anlegen" title="Titel selbst anlegen"><span class="search-manual-label">Titel selbst anlegen</span><span class="search-manual-icon" aria-hidden="true">+</span></button></div>
+          <form id="search-form" class="search-row"><label class="sr-only" for="search-query">Film oder Serie suchen</label><input id="search-query" type="search" placeholder="Film oder Serie suchen ..." minlength="2" maxlength="100" required><button class="primary-button" type="submit">Suchen</button></form>
+        </div>
+        <p class="field-hint" id="search-hint"></p>
+        <p id="search-status" class="sr-only" role="status" aria-live="polite"></p>
+        <div id="search-results" class="search-results"></div>
+      </section>
+      <div class="section-top history-top">
+        <h2>Eure Bewertungen</h2>
+        <div class="history-controls">
+          <label class="filter-label" for="history-sort">Sortieren
+            <select id="history-sort">
+              <option value="date-desc">Bewertungsdatum: neueste zuerst</option>
+              <option value="date-asc">Bewertungsdatum: &auml;lteste zuerst</option>
+              <option value="name-asc">Name: A bis Z</option>
+              <option value="name-desc">Name: Z bis A</option>
+              <option value="rating-desc">Bewertung: h&ouml;chste zuerst</option>
+              <option value="rating-asc">Bewertung: niedrigste zuerst</option>
+            </select>
+          </label>
+          <label class="filter-label">Profil <select id="history-profile"><option value="">Alle Profile</option></select></label>
+        </div>
+      </div>
+      <div id="history-list"></div>
+      <section id="viewing-section" class="viewing-section" hidden>
+        <h2>Serienstand und Vorschlagsoptionen</h2>
+        <p class="field-hint">Ohne Pflicht zur Folgenpflege. Veto, Eher nicht, Heute zur&uuml;ckgestellt und Serienstand bleiben von euren Noten getrennt. Interessen stehen in der Merkliste unter &bdquo;Heute Abend&ldquo;.</p>
+        <div id="viewing-list"></div>
+      </section>
+    </section>
+
+    <section id="settings-panel" class="panel" hidden>
+      <div class="page-heading"><p class="eyebrow">KLEIN, LOKAL, EUER DING</p><h1>So schaut<br><em>ihr am liebsten.</em></h1></div>
+      <div class="settings-grid">
+        <section class="evening-card"><h2>Wer geh&ouml;rt dazu?</h2><p class="muted">Profile umbenennen oder neue hinzuf&uuml;gen. Gemeinsam schaut, wer oben ausgew&auml;hlt ist.</p><div id="profile-list"></div><button class="secondary-button" id="profile-add-settings">Profil hinzuf&uuml;gen</button></section>
+        <section class="evening-card"><h2>Daten und Modelle</h2><div id="integration-list"></div><p class="field-hint">Zugangsdaten bleiben im Serverprozess und werden nie an den Browser geschickt.</p></section>
+        <section class="evening-card full-width"><h2>Von lokal zu live</h2><p>Die App funktioniert ohne Schl&uuml;ssel mit einem kleinen Startkatalog und eigenen Titeln. F&uuml;r aktuelle Daten die gew&uuml;nschten Variablen per <code>.env</code>, Umgebungsvariable, <code>compose.override.yaml</code> oder <code>*_FILE</code>-Secret setzen und den Server neu starten.</p><dl class="config-list"><dt><code>TMDB_READ_TOKEN</code></dt><dd>TMDB-Lesezugang f&uuml;r Suche, Metadaten und Abo-Verf&uuml;gbarkeit in Deutschland.</dd><dt><code>OMDB_API_KEY</code></dt><dd>IMDb und Rotten Tomatoes &uuml;ber OMDb. Ben&ouml;tigt die IMDb-ID aus TMDB.</dd><dt><code>DECISION_ENDPOINT</code><br><code>DECISION_DEPLOYMENT</code><br><code>DECISION_AUTH</code></dt><dd>Bestehendes Microsoft-Decision-Deployment in Foundry. Mit <code>azure-cli</code> wird die aktive Entra-Anmeldung verwendet (optional begrenzbar per <code>DECISION_AZURE_TENANT</code> und <code>DECISION_AZURE_SUBSCRIPTION</code>). Bei <code>api-key</code> ist zus&auml;tzlich <code>DECISION_API_KEY</code> erforderlich. Bei aktivem Modellmodus unter &bdquo;Heute Abend&ldquo; (standardm&auml;&szlig;ig an, wenn eingerichtet) sowie im &bdquo;Abend-Topf&ldquo; werden Historien, Bewertungen und Notizen &uuml;bertragen. Profilnamen bleiben lokal.</dd></dl><p class="field-hint">Es werden keine Cloud-Ressourcen erstellt. Die lokale SQLite-Datei unter <code>data/</code> enth&auml;lt eure Profile und Historie. Nicht &ouml;ffentlich hosten.</p></section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span class="footer-brand">whats-tube<span>.</span></span><span>Ein guter Abend ist genug.</span><span id="attribution">Eure Historie bleibt lokal.</span></footer>
+  <div id="notice" class="notice" role="status" hidden></div>
+
+  <dialog id="profile-dialog"><form id="profile-form" class="dialog-body"><div class="section-top"><h2 id="profile-dialog-heading">Neues Profil</h2><button class="icon-button" type="button" data-close="profile-dialog" aria-label="Schliessen">&times;</button></div><label>Name<input name="name" id="profile-name" required maxlength="40" autocomplete="off"></label><input type="hidden" name="profileId"><button type="submit" class="primary-button">Profil speichern</button></form></dialog>
+
+  <dialog id="review-dialog"><form id="review-form" class="dialog-body"><div class="section-top"><p class="eyebrow">EURE MEINUNG Z&Auml;HLT</p><button class="icon-button" type="button" data-close="review-dialog" aria-label="Schliessen">&times;</button></div><h2 id="review-title"></h2><input name="titleId" type="hidden"><label>Wer bewertet?<select name="profileId" id="review-profile"></select></label><div class="thumb-row" role="group" aria-label="Schnellwahl"><button type="button" class="thumb" data-thumb="5" aria-pressed="false" aria-label="Nicht so gut, 5,0"><span aria-hidden="true">&#128078;</span><small>5,0</small></button><button type="button" class="thumb" data-thumb="6.5" aria-pressed="false" aria-label="Gut, 6,5"><span aria-hidden="true">&#128077;</span><small>6,5</small></button><button type="button" class="thumb" data-thumb="8" aria-pressed="false" aria-label="Sehr gut, 8,0"><span aria-hidden="true">&#128077;&#128077;</span><small>8,0</small></button></div><div class="select-row"><label>Deine Bewertung<input id="review-rating" name="rating" type="number" min="1" max="10" step="0.1" placeholder="z. B. 7,6" required></label></div><label class="checkbox-label"><input type="checkbox" id="review-no-rating" name="noRating"> Nix f&uuml;r mich (ohne Note speichern)</label><label>Was hat dir gefallen? Was nicht?<textarea name="note" id="review-note" rows="3" maxlength="1000" placeholder="Optional. Figuren, Tempo, Stimmung ..."></textarea></label><p class="field-hint">Der Daumen setzt nur einen Startwert. Die Note l&auml;sst sich danach frei &auml;ndern, ein zweiter Klick auf denselben Daumen leert sie. &bdquo;Nix f&uuml;r mich&ldquo; speichert ohne Note, der Titel z&auml;hlt dann als schwache Abneigung gegen &Auml;hnliches und bleibt in der Historie.</p>
+    <div id="review-viewing" class="review-viewing" hidden>
+      <label class="checkbox-label"><input type="checkbox" id="review-binged" name="binged"> Durchgebinged (alle Folgen gesehen)</label>
+      <label>Wie steht's gerade? <span class="muted small">Optional</span><select name="viewingState" id="review-viewing-state"></select></label>
+      <details><summary>Staffel / Folge, falls du es wei&szlig;t</summary><div class="select-row"><label>Zuletzt gesehene Staffel, 0 = Specials<input name="season" type="number" min="0" max="10000"></label><label>Zuletzt gesehene Folge<input name="episode" type="number" min="1" max="10000"></label></div><p class="field-hint">Eine Staffel reicht. Keine automatische Annahme der n&auml;chsten Folge.</p></details>
+    </div>
+    <button type="submit" class="primary-button">Bewertung speichern</button><button type="button" id="review-delete" class="text-button danger" hidden>Diese Bewertung l&ouml;schen</button></form></dialog>
+
+  <dialog id="viewing-dialog"><form id="viewing-form" class="dialog-body">
+    <div class="section-top"><h2 id="viewing-title">Serienstand und Vorschl&auml;ge</h2><button class="icon-button" type="button" data-close="viewing-dialog" aria-label="Schliessen">&times;</button></div>
+    <input name="titleId" type="hidden"><label>F&uuml;r wen?<select name="profileId" id="viewing-profile"></select></label>
+    <div id="viewing-series-fields"><label>Wie steht's gerade?<select name="state" id="viewing-state"></select></label>
+      <button type="button" class="secondary-button latest-episode" id="viewing-latest">Bis zur neuesten ver&ouml;ffentlichten Folge gesehen</button>
+      <p class="field-hint" id="viewing-latest-result">Frisch laden und direkt speichern. Gemeint ist die Ver&ouml;ffentlichung laut TMDB, nicht die Verf&uuml;gbarkeit im Abo.</p>
+      <details><summary>Staffel / Folge, falls du es wei&szlig;t</summary><div class="select-row"><label>Zuletzt gesehene Staffel, 0 = Specials<input name="season" type="number" min="0" max="10000"></label><label>Zuletzt gesehene Folge<input name="episode" type="number" min="1" max="10000"></label></div></details>
+      <p class="field-hint">&bdquo;Pausiert&ldquo; ist keine Ablehnung und kein Veto. &bdquo;Alle Folgen gesehen&ldquo; gilt f&uuml;r den Stand beim Speichern. Kommen neue Folgen, taucht die Serie wieder auf.</p>
+      <fieldset id="viewing-reservation"><legend>Gemeinsam reservieren</legend><p class="field-hint">Gilt f&uuml;r diese Serie: Sie wird nur vorgeschlagen, wenn alle reservierten Personen mitsehen. Weitere Mitseher sind erlaubt. Leere Auswahl hebt die Reservierung auf.</p><div id="viewing-co-viewers"></div></fieldset>
+    </div>
+    <label class="checkbox-label"><input name="blocked" type="checkbox"> Nicht mehr vorschlagen</label>
+    <p class="field-hint">Nur dieser Haken schlie&szlig;t dauerhaft aus. Zum R&uuml;ckg&auml;ngigmachen in der Historie wieder entfernen. Bestehende Noten und Notizen bleiben erhalten.</p>
+    <button type="submit" class="primary-button">Stand speichern</button>
+  </form></dialog>
+
+  <dialog id="manual-dialog"><form id="manual-form" class="dialog-body"><div class="section-top"><h2>Titel selbst anlegen</h2><button class="icon-button" type="button" data-close="manual-dialog" aria-label="Schliessen">&times;</button></div><label>Titel<input name="title" required maxlength="150"></label><div class="select-row"><label>Format<select name="kind"><option value="movie">Film</option><option value="tv">Serie</option></select></label><label>Jahr<input name="year" type="number" min="1880" max="2200"></label></div><label>Dauer in Minuten, bei Serien je Folge<input name="runtime" type="number" min="1" max="1000"></label><label>Genres, mehrere mit Strg ausw&auml;hlbar<select name="genres" id="manual-genres" multiple size="4"><option value="comedy">Komoedie</option><option value="drama">Drama</option><option value="thriller">Thriller</option><option value="crime">Krimi</option><option value="mystery">Mystery</option><option value="scifi">Science-Fiction</option><option value="romance">Romantik</option><option value="adventure">Abenteuer</option><option value="action">Action</option><option value="family">Familie</option><option value="animation">Animation</option><option value="fantasy">Fantasy</option><option value="horror">Horror</option><option value="documentary">Dokumentation</option><option value="history">Geschichte</option><option value="music">Musik</option></select></label><label>Kurze Beschreibung<textarea name="overview" rows="3" maxlength="3000"></textarea></label><p class="field-hint">Keine erfundenen Ratings oder Streamingdienste. Fehlende Daten bleiben offen.</p><button type="submit" class="primary-button">Anlegen und bewerten</button></form></dialog>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "whats-tube",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A small, local-first recommender for your next film or series.",
+  "license": "MIT",
+  "author": "jhchein",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jhchein/whats-tube.git"
+  },
+  "homepage": "https://github.com/jhchein/whats-tube#readme",
+  "bugs": {
+    "url": "https://github.com/jhchein/whats-tube/issues"
+  },
+  "keywords": [
+    "movies",
+    "tv",
+    "recommender",
+    "local-first",
+    "self-hosted",
+    "sqlite",
+    "docker",
+    "tmdb"
+  ],
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test",
+    "check": "node --check server.mjs && node --check store.mjs && node --check recommender.mjs && node --check pot.mjs && node --check sources.mjs && node --check decision-auth.mjs && node --check viewing.mjs && node --check access.mjs && node --check backup.mjs && node --check scripts/data.mjs && node --check public/app.js"
+  }
+}

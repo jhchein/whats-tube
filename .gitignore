@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+compose.override.yaml
+compose.override.yml
+secrets/
+azure-config/
+data/*
+!data/.gitkeep
+backups/*
+!backups/.gitkeep
+node_modules/
+coverage/
