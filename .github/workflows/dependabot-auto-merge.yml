@@ -1,9 +1,9 @@
 name: Dependabot Auto-Merge
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
   schedule:
     - cron: "47 4 * * *"
   workflow_dispatch:
@@ -13,73 +13,107 @@ permissions:
   contents: write
   actions: write
 
+concurrency:
+  group: dependabot-auto-merge
+  cancel-in-progress: false
+
 jobs:
   auto-merge:
-    name: Enable Auto-Merge
+    name: Auto-Merge Dependabot PRs
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request_target' || (github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]')
+    if: |
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
     steps:
-      - name: Fetch Dependabot metadata
-        if: github.event_name == 'pull_request_target'
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-
-      - name: Enable squash auto-merge (or merge strictly when CLEAN)
+      - name: Merge eligible Dependabot PRs (fail-closed)
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
-          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           merged_now=0
 
-          process_pr() {
-            local url="$1"
-            if gh pr merge --auto --squash "$url"; then
-              return 0
-            fi
-            # Fail closed: only squash-merge directly when GitHub explicitly reports mergeStateStatus == CLEAN.
-            local state
-            state="$(gh pr view "$url" --json mergeStateStatus --jq '.mergeStateStatus')"
-            if [ "$state" = "CLEAN" ]; then
-              gh pr merge --squash "$url"
-              merged_now=1
-            else
-              echo "Skipping direct merge for $url (mergeStateStatus=$state)."
-            fi
-          }
+          # Inspect open Dependabot PRs targeting main strictly by changed files, commit authors, and title.
+          # Never uses pull_request_target, never relies on PR labels, and never checks out untrusted PR code.
+          mapfile -t candidates < <(gh pr list -R "$REPO" --base main --state open --author "app/dependabot" \
+            --json number,url,title,headRefOid,mergeStateStatus,files,commits | node -e '
+            const eventName = process.env.EVENT_NAME;
+            const headSha = process.env.HEAD_SHA || "";
+            const prs = JSON.parse(require("fs").readFileSync(0, "utf8"));
 
-          if [ "$EVENT_NAME" = "pull_request_target" ]; then
-            # Allow all Docker updates (odd non-LTS Node versions are ignored in dependabot.yml; majors soak 14d
-            # and pass full container + arm64 + TLS + WAL backup + HEALTHCHECK + SIGTERM + azure-cli CI checks).
-            # Keep github-actions semver-major bumps manual because publish/SARIF/Trivy action majors need review.
-            if [ "$ECOSYSTEM" = "github-actions" ] && [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
-              echo "Skipping auto-merge for github-actions semver-major PR ($PR_URL); manual review required."
-              exit 0
-            fi
-            process_pr "$PR_URL"
-          else
-            # Reconcile open Dependabot PRs targeting main (Docker PRs + non-major GitHub Actions PRs).
-            mapfile -t prs < <(gh pr list -R "$REPO" --base main --state open --author "app/dependabot" --json url,title,labels | node -e '
-              const prs = JSON.parse(require("fs").readFileSync(0, "utf8"));
-              for (const pr of prs) {
-                const names = (pr.labels || []).map(l => l.name);
-                if (names.includes("docker")) { console.log(pr.url); continue; }
-                if (names.includes("github-actions")) {
-                  const m = pr.title.match(/\bfrom v?(\d+)(?:\.\d+)* to v?(\d+)(?:\.\d+)*/i);
-                  if (!m || m[1] === m[2]) console.log(pr.url);
-                }
+            for (const pr of prs) {
+              if (eventName === "workflow_run" && headSha && pr.headRefOid !== headSha) continue;
+
+              const commits = Array.isArray(pr.commits) ? pr.commits : [];
+              const allDependabotCommits = commits.length > 0 && commits.every(c =>
+                Array.isArray(c.authors) && c.authors.length > 0 &&
+                c.authors.every(a => a.login === "dependabot[bot]")
+              );
+              if (!allDependabotCommits) {
+                console.error(`Skipping PR #${pr.number}: contains non-Dependabot commits.`);
+                continue;
               }
-            ')
-            for url in "${prs[@]}"; do
-              [ -n "$url" ] && process_pr "$url"
-            done
-          fi
+
+              const paths = (pr.files || []).map(f => f.path);
+              if (paths.length === 0) continue;
+
+              const isDockerOnly = paths.every(p => p === "Dockerfile");
+              const isActionsOnly = paths.every(p => p.startsWith(".github/workflows/"));
+
+              if (isDockerOnly) {
+                // Odd non-LTS Node versions are ignored in dependabot.yml; majors soak 14d and pass full CI.
+                console.log(`${pr.number}\t${pr.headRefOid}\t${pr.mergeStateStatus}\t${pr.url}`);
+                continue;
+              }
+
+              if (isActionsOnly) {
+                // Keep github-actions semver-major bumps manual (fail closed on unrecognized titles).
+                const m = (pr.title || "").match(/\bfrom v?(\d+)(?:\.\d+)* to v?(\d+)(?:\.\d+)*/i);
+                if (m && m[1] === m[2]) {
+                  console.log(`${pr.number}\t${pr.headRefOid}\t${pr.mergeStateStatus}\t${pr.url}`);
+                } else {
+                  console.error(`Skipping PR #${pr.number}: github-actions major or unrecognized bump (${pr.title}).`);
+                }
+                continue;
+              }
+
+              console.error(`Skipping PR #${pr.number}: unexpected modified paths (${paths.join(", ")}).`);
+            }
+          ')
+
+          for line in "${candidates[@]}"; do
+            [ -z "$line" ] && continue
+            IFS=$'\t' read -r num sha state url <<< "$line"
+            echo "Evaluating PR #${num} (sha=${sha}, mergeStateStatus=${state})"
+
+            if [ "$state" = "UNKNOWN" ]; then
+              sleep 3
+              state="$(gh pr view "$url" --json mergeStateStatus --jq '.mergeStateStatus')"
+              echo "Refreshed PR #${num} mergeStateStatus=${state}"
+            fi
+
+            if [ "$state" = "CLEAN" ]; then
+              gh pr merge --squash --match-head-commit "$sha" "$url"
+              merged_now=1
+            elif gh pr merge --auto --squash --match-head-commit "$sha" "$url"; then
+              echo "Enabled auto-merge for PR #${num}."
+            else
+              state="$(gh pr view "$url" --json mergeStateStatus --jq '.mergeStateStatus')"
+              if [ "$state" = "CLEAN" ]; then
+                gh pr merge --squash --match-head-commit "$sha" "$url"
+                merged_now=1
+              else
+                echo "Skipping PR #${num} (mergeStateStatus=${state})."
+              fi
+            fi
+          done
 
           # Merges made with GITHUB_TOKEN suppress on:push; dispatch CI on main so GHCR publishes right away.
           if [ "$merged_now" -eq 1 ]; then

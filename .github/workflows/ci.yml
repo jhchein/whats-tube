@@ -110,8 +110,8 @@ jobs:
           set -euo pipefail
           WORKDIR_TMP="$(mktemp -d)"
           mkdir -p "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
-          sudo chown 1000:1000 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
           chmod 0755 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
+          sudo chown 1000:1000 "$WORKDIR_TMP/data" "$WORKDIR_TMP/backups"
           CID=""
           cleanup() {
             if [ -n "$CID" ]; then docker rm -f "$CID" >/dev/null 2>&1 || true; fi
