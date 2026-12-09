@@ -217,7 +217,7 @@ jobs:
         if: steps.changes.outputs.dockerfile == 'true'
         run: |
           docker run --rm --read-only --cap-drop ALL \
-            --tmpfs /tmp:size=64m --tmpfs /home/node/.azure:size=16m \
+            --tmpfs /tmp:size=64m --tmpfs /home/node/.azure:size=16m,uid=1000,gid=1000 \
             whats-tube:azure-cli-ci az --version
 
       - name: Dry-run Docker metadata-action contract
