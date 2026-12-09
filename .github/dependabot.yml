@@ -5,8 +5,7 @@ updates:
     schedule:
       interval: "daily"
     cooldown:
-      default-days: 0
-      semver-major-days: 14
+      default-days: 3
     ignore:
       - dependency-name: "node"
         versions: ["25.x", "27.x", "29.x"]

@@ -68,7 +68,7 @@ jobs:
               const isActionsOnly = paths.every(p => p.startsWith(".github/workflows/"));
 
               if (isDockerOnly) {
-                // Odd non-LTS Node versions are ignored in dependabot.yml; majors soak 14d and pass full CI.
+                // Odd non-LTS Node versions are ignored in dependabot.yml; version updates soak 3d and pass full CI.
                 console.log(`${pr.number}\t${pr.headRefOid}\t${pr.mergeStateStatus}\t${pr.url}`);
                 continue;
               }
