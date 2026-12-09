@@ -21,10 +21,10 @@ Prerequisites: Docker with Compose v2.24 or newer (`docker compose version`).
 ```bash
 git clone https://github.com/jhchein/whats-tube.git
 cd whats-tube
-docker compose up -d --build
+docker compose up -d
 ```
 
-Open <http://127.0.0.1:4317>.
+Open <http://127.0.0.1:4317>. By default, `docker compose up -d` pulls the prebuilt multi-arch `runtime` image from `ghcr.io/jhchein/whats-tube:latest` and works offline right away (no keys required). To update to the latest patched image later, run `docker compose pull && docker compose up -d`. If you edit code locally or build the optional `azure-cli` stage, pass `--build` (`docker compose up -d --build`).
 
 1. Open **Einstellungen** to rename the two starter profiles or add more people.
 2. Open **Unsere Historie** to rate a few favorites and misses per person.

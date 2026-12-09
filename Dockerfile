@@ -1,4 +1,7 @@
-FROM node:24-slim AS base
+FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS base
+LABEL org.opencontainers.image.source="https://github.com/jhchein/whats-tube" \
+      org.opencontainers.image.description="A small, local-first recommender for your next film or series." \
+      org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./

@@ -1,7 +1,8 @@
 # Local-first Docker Compose setup for whats-tube.
 # Quick start:
-#   docker compose up -d --build
+#   docker compose up -d
 #   open http://127.0.0.1:4317
+# (Pulls the prebuilt multi-arch runtime image from GHCR; pass `--build` after local edits.)
 #
 # Customize via `compose.override.yaml` (git-ignored; see `compose.override.example.yaml`).
 # Secrets can be supplied in any of four ways (first non-empty wins):
@@ -14,10 +15,10 @@
 # Do not expose this container to the public internet: there is no user login.
 services:
   whats-tube:
+    image: ${WHATS_TUBE_IMAGE:-ghcr.io/jhchein/whats-tube:latest}
     build:
       context: .
       target: ${WHATS_TUBE_TARGET:-runtime}
-    image: whats-tube:${WHATS_TUBE_TARGET:-local}
     container_name: whats-tube
     restart: unless-stopped
     env_file:

@@ -6,6 +6,7 @@ azure-config/
 .env.*
 !.env.example
 .git/
+.github/
 test/
 node_modules/
 coverage/
