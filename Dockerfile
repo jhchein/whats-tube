@@ -5,14 +5,14 @@ LABEL org.opencontainers.image.source="https://github.com/jhchein/whats-tube" \
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./
-COPY *.mjs ./
+COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
 USER node
 EXPOSE 4317
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4317)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "server.mjs"]
+CMD ["node", "src/server.mjs"]
 
 # Optional stage with Azure CLI preinstalled for `DECISION_AUTH=azure-cli` inside Docker.
 # BuildKit skips this stage during default builds (`target: runtime`).

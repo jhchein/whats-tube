@@ -4,10 +4,10 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDecisionAuth } from '../decision-auth.mjs';
-import { createApp, readConfig } from '../server.mjs';
-import { createSources } from '../sources.mjs';
-import { AppError } from '../errors.mjs';
+import { createDecisionAuth } from '../src/decision-auth.mjs';
+import { createApp, readConfig } from '../src/server.mjs';
+import { createSources } from '../src/sources.mjs';
+import { AppError } from '../src/errors.mjs';
 
 const FIXTURE_TARGET = Object.freeze({
   tenant: '11111111-1111-1111-1111-111111111111',

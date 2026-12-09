@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { rootCertificates } from 'node:tls';
-import { createApp, readConfig } from '../server.mjs';
-import { openStore } from '../store.mjs';
-import { createSources } from '../sources.mjs';
-import { parseAllowedHosts, hostMatcher, originAllowed } from '../access.mjs';
-import { backupNow, startBackups } from '../backup.mjs';
+import { createApp, readConfig } from '../src/server.mjs';
+import { openStore } from '../src/store.mjs';
+import { createSources } from '../src/sources.mjs';
+import { parseAllowedHosts, hostMatcher, originAllowed } from '../src/access.mjs';
+import { backupNow, startBackups } from '../src/backup.mjs';
 
 const emptyConfig = { tmdbToken: '', omdbKey: '', decisionKey: '', decisionEndpoint: '', decisionDeployment: '' };
 const tempDir = t => {

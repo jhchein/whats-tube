@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
-import { SERIES_STATES } from '../viewing.mjs';
-import { MOODS } from '../recommender.mjs';
+import { SERIES_STATES } from '../src/viewing.mjs';
+import { MOODS } from '../src/recommender.mjs';
 
 const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 

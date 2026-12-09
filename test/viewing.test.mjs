@@ -5,10 +5,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openStore } from '../store.mjs';
-import { createApp } from '../server.mjs';
-import { berlinDay, viewingContext } from '../viewing.mjs';
-import { eligibleTitles, rankTitles, chooseThree, modelCandidates, watchlist } from '../recommender.mjs';
+import { openStore } from '../src/store.mjs';
+import { createApp } from '../src/server.mjs';
+import { berlinDay, viewingContext } from '../src/viewing.mjs';
+import { eligibleTitles, rankTitles, chooseThree, modelCandidates, watchlist } from '../src/recommender.mjs';
 
 const today = Date.parse('2026-11-12T12:00:00Z');
 const emptyConfig = { tmdbToken: '', omdbKey: '', decisionKey: '', decisionEndpoint: '', decisionDeployment: '' };

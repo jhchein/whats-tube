@@ -4,10 +4,10 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, readConfig } from '../server.mjs';
-import { openStore } from '../store.mjs';
-import { eligibleTitles, rankTitles, groupScore, agePenalty, favouriteSeeds } from '../recommender.mjs';
-import { createSources } from '../sources.mjs';
+import { createApp, readConfig } from '../src/server.mjs';
+import { openStore } from '../src/store.mjs';
+import { eligibleTitles, rankTitles, groupScore, agePenalty, favouriteSeeds } from '../src/recommender.mjs';
+import { createSources } from '../src/sources.mjs';
 
 const emptyConfig = { tmdbToken: '', omdbKey: '', decisionEndpoint: '', decisionDeployment: '', decisionKey: '' };
 const fakeDecisionConfig = {

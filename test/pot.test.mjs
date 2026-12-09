@@ -5,9 +5,9 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
-import { createApp } from '../server.mjs';
-import { openStore } from '../store.mjs';
-import { seriesPortion, evaluatePotLocal, applyPotTuning } from '../pot.mjs';
+import { createApp } from '../src/server.mjs';
+import { openStore } from '../src/store.mjs';
+import { seriesPortion, evaluatePotLocal, applyPotTuning } from '../src/pot.mjs';
 
 const emptyConfig = { tmdbToken: '', omdbKey: '', decisionKey: '', decisionEndpoint: '', decisionDeployment: '' };
 const decisionConfig = {

@@ -18,7 +18,7 @@ import { SERIES_STATES, berlinDay } from './viewing.mjs';
 import { parseAllowedHosts, hostMatcher, originAllowed } from './access.mjs';
 import { startBackups } from './backup.mjs';
 
-const root = dirname(fileURLToPath(import.meta.url));
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AZURE_FOUNDRY_HOSTS = ['.services.ai.azure.com', '.cognitiveservices.azure.com', '.openai.azure.com'];
 

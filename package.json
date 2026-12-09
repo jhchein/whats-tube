@@ -25,8 +25,8 @@
   ],
   "engines": { "node": ">=24.0.0" },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.mjs",
+    "start": "node --env-file-if-exists=.env src/server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check store.mjs && node --check recommender.mjs && node --check pot.mjs && node --check sources.mjs && node --check decision-auth.mjs && node --check viewing.mjs && node --check access.mjs && node --check backup.mjs && node --check scripts/data.mjs && node --check public/app.js"
+    "check": "node --check src/server.mjs && node --check src/store.mjs && node --check src/recommender.mjs && node --check src/pot.mjs && node --check src/sources.mjs && node --check src/decision-auth.mjs && node --check src/viewing.mjs && node --check src/access.mjs && node --check src/backup.mjs && node --check src/errors.mjs && node --check src/seed.mjs && node --check scripts/data.mjs && node --check public/app.js"
   }
 }

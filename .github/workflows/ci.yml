@@ -201,7 +201,7 @@ jobs:
         run: |
           docker run --rm --platform linux/arm64 --read-only --cap-drop ALL \
             --tmpfs /tmp:size=64m whats-tube:ci-arm64 \
-            node --input-type=module -e "import { openStore } from './store.mjs'; import { rootCertificates } from 'node:tls'; import './server.mjs'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('arm64 ok', process.version);"
+            node --input-type=module -e "import { openStore } from './src/store.mjs'; import { rootCertificates } from 'node:tls'; import './src/server.mjs'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('arm64 ok', process.version);"
 
       - name: Build & smoke-test optional azure-cli stage (on Dockerfile changes or schedule)
         if: steps.changes.outputs.dockerfile == 'true'
@@ -325,4 +325,4 @@ jobs:
         run: |
           docker run --rm --platform linux/arm64 --read-only --cap-drop ALL \
             --tmpfs /tmp:size=64m "$IMAGE_TAG" \
-            node --input-type=module -e "import { openStore } from './store.mjs'; import { rootCertificates } from 'node:tls'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('published arm64 ok', process.version);"
+            node --input-type=module -e "import { openStore } from './src/store.mjs'; import { rootCertificates } from 'node:tls'; import './src/server.mjs'; const s = openStore(':memory:'); if (s.profiles().length < 2 || rootCertificates.length === 0) process.exit(1); s.close(); console.log('published arm64 ok', process.version);"
